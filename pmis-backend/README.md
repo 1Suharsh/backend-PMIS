@@ -1,0 +1,1 @@
+Backend: Flask + MongoDB Atlas. Set env MONGODB_URI. Run with gunicorn app:app
