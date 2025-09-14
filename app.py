@@ -1,48 +1,48 @@
-
-from flask import Flask, jsonify, request
+from flask import Flask, request, jsonify
 from flask_cors import CORS
 from pymongo import MongoClient
-from bson.objectid import ObjectId
 import os
 
 app = Flask(__name__)
-CORS(app)
 
-MONGODB_URI = os.getenv("MONGODB_URI")
-DB_NAME = os.getenv("DB_NAME", "pmis_db")
-client = MongoClient(MONGODB_URI) if MONGODB_URI else None
-db = client[DB_NAME] if client else None
+# ✅ Allow requests from your frontend (Vercel)
+CORS(app, resources={r"/*": {"origins": "*"}})
 
-@app.route("/api/seed", methods=["POST"])
-def seed():
-    sample=[{"title":"Data Science Intern","company":"Gov Analytics","location":"Delhi","skills":["Python","ML"]},
-            {"title":"Web Dev Intern","company":"Digital India","location":"Bangalore","skills":["HTML","CSS"]}]
-    db.internships.delete_many({})
-    db.internships.insert_many(sample)
-    return jsonify({"status":"ok","count":len(sample)})
-
-@app.route("/api/internships")
-def internships():
-    items=list(db.internships.find())
-    for i in items: i["id"]=str(i.pop("_id"))
-    return jsonify(items)
-
-@app.route("/api/internship/<id>")
-def internship(id):
-    try:
-        doc=db.internships.find_one({"_id":ObjectId(id)})
-        if not doc: return jsonify({"error":"Not found"}),404
-        doc["id"]=str(doc.pop("_id"))
-        return jsonify(doc)
-    except: return jsonify({"error":"bad id"}),400
-
-@app.route("/api/apply", methods=["POST"])
-def apply():
-    data=request.json
-    db.applications.insert_one(data)
-    return jsonify({"status":"ok"})
+# MongoDB connection
+MONGO_URI = os.environ.get("MONGODB_URI", "mongodb://localhost:27017/")
+DB_NAME = os.environ.get("DB_NAME", "pmis_db")
+client = MongoClient(MONGO_URI)
+db = client[DB_NAME]
 
 @app.route("/")
 def home():
     return {"status": "ok", "message": "Backend is running"}
 
+@app.route("/api/internships", methods=["GET"])
+def get_internships():
+    internships = list(db.internships.find({}, {"_id": 0}))
+    return jsonify(internships)
+
+@app.route("/api/internship/<id>", methods=["GET"])
+def get_internship(id):
+    internship = db.internships.find_one({"id": id}, {"_id": 0})
+    if internship:
+        return jsonify(internship)
+    return jsonify({"error": "Not found"}), 404
+
+@app.route("/api/apply", methods=["POST"])
+def apply_internship():
+    data = request.json
+    db.applications.insert_one(data)
+    return jsonify({"status": "success"}), 201
+
+@app.route("/api/seed", methods=["POST"])
+def seed():
+    sample = [
+        {"id": "1", "title": "Data Science Intern", "company": "Gov Analytics", "location": "New Delhi", "skills": ["Python", "ML"]},
+        {"id": "2", "title": "Web Dev Intern", "company": "Digital India", "location": "Bengaluru", "skills": ["React", "JS", "CSS"]},
+        {"id": "3", "title": "AI Research Intern", "company": "National AI Lab", "location": "Hyderabad", "skills": ["AI", "NLP", "DL"]}
+    ]
+    db.internships.delete_many({})
+    db.internships.insert_many(sample)
+    return jsonify({"status": "seeded"})
