@@ -41,3 +41,8 @@ def apply():
     data=request.json
     db.applications.insert_one(data)
     return jsonify({"status":"ok"})
+
+@app.route("/")
+def home():
+    return {"status": "ok", "message": "Backend is running"}
+
